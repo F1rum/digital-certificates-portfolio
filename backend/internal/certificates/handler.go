@@ -22,8 +22,19 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
+type certificateRepository interface {
+	Create(ctx context.Context, certificate Certificate) error
+	FindByID(ctx context.Context, id bson.ObjectID) (Certificate, error)
+	FindByPublicID(ctx context.Context, publicID string) (Certificate, error)
+	FindByOrganizationID(ctx context.Context, organizationID bson.ObjectID) ([]Certificate, error)
+	FindByGraduateID(ctx context.Context, graduateID bson.ObjectID) ([]Certificate, error)
+	FindPublicByGraduateID(ctx context.Context, graduateID bson.ObjectID) ([]Certificate, error)
+	UpdateVisibility(ctx context.Context, id bson.ObjectID, graduateID bson.ObjectID, visible bool) (bool, error)
+	Revoke(ctx context.Context, id bson.ObjectID, organizationID bson.ObjectID, revokedAt time.Time) (bool, error)
+}
+
 type Handler struct {
-	certificateRepo  *Repository
+	certificateRepo  certificateRepository
 	userRepo         *users.Repository
 	organizationRepo *organizations.Repository
 }
@@ -52,7 +63,7 @@ type CertificateResponse struct {
 }
 
 func NewHandler(
-	certificateRepo *Repository,
+	certificateRepo certificateRepository,
 	userRepo *users.Repository,
 	organizationRepo *organizations.Repository,
 ) *Handler {

@@ -140,12 +140,22 @@ func (h *Handler) UpdateVisibility(
 		return
 	}
 
+	if *req.VisibleInPortfolio && certificate.Status == StatusRevoked {
+		response.Error(w, http.StatusConflict, "Нельзя опубликовать отозванный сертификат")
+		return
+	}
+
 	updated, err := h.certificateRepo.UpdateVisibility(
 		ctx,
 		id,
 		data.User.ID,
 		*req.VisibleInPortfolio,
 	)
+
+	if errors.Is(err, ErrCertificateRevoked) {
+		response.Error(w, http.StatusConflict, "Нельзя опубликовать отозванный сертификат")
+		return
+	}
 
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Ошибка изменения видимости")

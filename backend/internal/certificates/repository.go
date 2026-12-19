@@ -2,12 +2,15 @@ package certificates
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
+
+var ErrCertificateRevoked = errors.New("certificate is revoked")
 
 type Repository struct {
 	collection *mongo.Collection
@@ -99,6 +102,9 @@ func (r *Repository) UpdateVisibility(
 		"_id":        id,
 		"graduateId": graduateID,
 	}
+	if visible {
+		filter["status"] = StatusActive
+	}
 
 	update := bson.M{
 		"$set": bson.M{
@@ -110,8 +116,30 @@ func (r *Repository) UpdateVisibility(
 	if err != nil {
 		return false, err
 	}
+	if result.MatchedCount > 0 {
+		return true, nil
+	}
 
-	return result.MatchedCount > 0, nil
+	if !visible {
+		return false, nil
+	}
+
+	var cert Certificate
+	err = r.collection.FindOne(ctx, bson.M{
+		"_id":        id,
+		"graduateId": graduateID,
+	}).Decode(&cert)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if cert.Status == StatusRevoked {
+		return false, ErrCertificateRevoked
+	}
+
+	return false, nil
 }
 
 func (r *Repository) findAll(
